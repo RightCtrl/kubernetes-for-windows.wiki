@@ -76,3 +76,35 @@ docker_windowsservercore_image: "microsoft/windowsservercore:1709"  # "microsoft
 docker_nanoserver_image: "microsoft/nanoserver:1709"  # "microsoft/nanoserver-insider:10.0.17623.1002"
 </pre>
 
+<pre>
+- name: Install Hyper-V with management tools
+  win_shell: Install-WindowsFeature -Name Hyper-V -IncludeManagementTools -IncludeAllSubFeature
+
+</pre>
+
+<pre>
+
+- name: Install required version of NuGet Package Provider
+  win_shell: Install-PackageProvider -Name NuGet -MinimumVersion 2.8.5.201 -Force
+
+- name: Install Docker PackageManagement Provider (official from Docker, not Msft)
+  win_shell: Install-Module DockerProvider -Force
+
+- name: Install docker
+  win_shell: Install-Package Docker -ProviderName DockerProvider -Force -RequiredVersion "{{ docker_version }}"
+
+</pre>
+
+<pre>
+- name: Pull windowsservercore base image from Docker Hub
+  win_shell: docker pull {{ docker_windowsservercore_image }}
+
+- name: Tag selected windowsservercore base image as latest
+  win_shell: docker tag {{ docker_windowsservercore_image }} microsoft/windowsservercore:latest
+
+- name: Pull nanoserver base image from Docker Hub
+  win_shell: docker pull {{ docker_nanoserver_image }}
+
+- name: Tag selected nanoserver base image as latest
+  win_shell: docker tag {{ docker_nanoserver_image }} microsoft/nanoserver:latest
+</pre>
