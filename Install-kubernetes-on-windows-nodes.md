@@ -108,3 +108,58 @@ docker_nanoserver_image: "microsoft/nanoserver:1709"  # "microsoft/nanoserver-in
 - name: Tag selected nanoserver base image as latest
   win_shell: docker tag {{ docker_nanoserver_image }} microsoft/nanoserver:latest
 </pre>
+
+## windows/cni
+
+<pre>
+---
+cni_package_url: "https://github.com/ptylenda/plugins/releases/download/v0.7.0-rc2-win-fix/cni-plugins-amd64-v0.7.0-rc2-win-fix.tgz"
+cni_installation_path: "C:/k/cni/"
+cni_config_path: "C:/k/cni/config/"
+download_temp_path: "C:/Temp/"
+unzip_temp_path: "C:/Temp/cni/"
+
+kubernetes_cluster_dns: "10.96.0.10"
+kubernetes_cluster_domain: "cluster.local"
+</pre>
+
+<pre>
+- name: Download CNI package with host-gw and flannel support on windows
+  win_get_url:
+    url: "{{ cni_package_url }}"
+    dest: "{{ download_temp_path }}/cni.tar.gz"
+    force: yes
+  tags: cni
+</pre>
+
+<pre>
+- name: Copy CNI plugins to destination directory
+  win_copy:
+    remote_src: yes
+    src: "{{ unzip_temp_path }}/windows/"
+    dest: "{{ cni_installation_path }}"
+  tags: cni
+</pre>
+
+cni-conf.json
+<pre>
+{
+   "name": "cbr0",
+   "type": "flannel",
+   "delegate": {
+      "type": "win-l2bridge",
+      "dns": {
+          "Nameservers": [ "{{ kubernetes_cluster_dns }}" ],
+          "Domain": "default.svc.{{ kubernetes_cluster_domain }}"
+      }
+   }
+}
+</pre>
+
+<pre>
+- name: Copy CNI configuration file
+  win_template:
+    src: cni-conf.json.j2
+    dest: "{{ cni_config_path }}/cni-conf.json"
+  tags: cni
+</pre>
