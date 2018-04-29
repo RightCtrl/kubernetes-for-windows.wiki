@@ -308,4 +308,54 @@ docker_images_repo_path: "C:/Images"
 
 </pre>
 
+## windows/flannel
 
+<pre>
+---
+flannel_package_url: "https://github.com/ptylenda/flannel/releases/download/v0.10.0-win-hostgw-fix/flannel-v0.10.0-windows-amd64.tar.gz"
+flannel_installation_path: "C:/k/"
+flannel_config_path: "C:/etc/kube-flannel/"  # This is the recommended directory - flanneld will automatically load configuration
+flannel_log_path: "C:/var/log/"
+flannel_service_name: flanneld
+
+download_temp_path: "C:/Temp/"
+unzip_temp_path: "C:/Temp/flannel/"
+
+kubernetes_pod_network_cidr: "10.244.0.0/16"
+kubernetes_config_path: "C:/etc/kubernetes/kubelet.conf"
+</pre>
+
+<pre>
+
+- name: Download flannel package with host-gw support
+  win_get_url:
+    url: "{{ flannel_package_url }}"
+    dest: "{{ download_temp_path }}/flannel.tar.gz"
+    force: yes
+  tags: cni
+
+- name: Copy flannel to destination directory
+  win_copy:
+    remote_src: yes
+    src: "{{ unzip_temp_path }}"
+    dest: "{{ flannel_installation_path }}"
+  tags: cni
+
+- name: Ensure that flannel is in PATH environment variable
+  win_path:
+    elements: "{{ flannel_installation_path }}"
+    scope: machine
+    state: present
+  tags: cni
+
+</pre>
+
+<pre>
+
+- name: Install flannel service
+  block:
+    - name: Copy flannel daemon file
+      win_template:
+        src: flannel-daemon.ps1.j2
+        dest: "{{ flannel_installation_path }}/flannel-daemon.ps1"
+</pre>
