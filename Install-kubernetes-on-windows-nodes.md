@@ -163,3 +163,149 @@ cni-conf.json
     dest: "{{ cni_config_path }}/cni-conf.json"
   tags: cni
 </pre>
+
+## windows/kubernetes-node
+
+<pre>
+---
+#kubernetes_package_url: "https://dl.k8s.io/v1.9.3/kubernetes-node-windows-amd64.tar.gz"
+kubernetes_package_url: "https://dl.k8s.io/v1.10.0/kubernetes-node-windows-amd64.tar.gz" 
+kubernetes_installation_path: "C:/k/"
+
+kubelet_log_path: "C:/var/log/"
+kubelet_service_name: kubelet
+
+kube_proxy_log_path: "C:/var/log/"
+kube_proxy_service_name: kube-proxy
+
+download_temp_path: "C:/Temp/"
+unzip_temp_path: "C:/Temp/kubernetes/"
+
+kubernetes_config_path: "C:/etc/kubernetes/kubelet.conf"
+kubernetes_pod_network_cidr: "10.244.0.0/16"
+kubernetes_cluster_dns: "10.96.0.10"
+kubernetes_cluster_domain: "cluster.local"
+
+docker_images_repo_path: "C:/Images"
+</pre>
+
+<pre>
+
+  - name: Copy image files
+    win_copy:
+      src: "{{ item }}"
+      dest: "{{ docker_images_repo_path }}/kubernetes-windows-pause/{{ item }}"
+    with_items:
+      - Dockerfile
+      - pause.ps1
+
+  - name: Build windows pause docker image
+    win_shell: "docker build -t kubeletwin/pause ."
+    args:
+      chdir: "{{ docker_images_repo_path }}/kubernetes-windows-pause"
+
+</pre>
+
+<pre>
+
+- name: Download kubernetes build
+  win_get_url:
+    url: "{{ kubernetes_package_url }}"
+    dest: "{{ download_temp_path }}/kubernetes.tar.gz"
+    force: yes
+
+- name: Ensure that kubernetes installation directory exists
+  win_file:
+    path: "{{ kubernetes_installation_path }}"
+    state: directory
+    recurse: yes
+
+- name: Copy kubernetes to destination directory
+  win_copy:
+    remote_src: yes
+    src: "{{ unzip_temp_path }}/kubernetes/node/bin/"
+    dest: "{{ kubernetes_installation_path }}"
+
+- name: Delete temporary unzip directory
+  win_file:
+    path: "{{ unzip_temp_path }}"
+    state: absent
+    recurse: yes
+
+- name: Ensure that kubernetes is in PATH environment variable
+  win_path:
+    elements: "{{ kubernetes_installation_path }}"
+    scope: machine
+    state: present
+
+- name: Ensure that etc directory is present
+  win_file:
+    path: "C:/etc"
+    state: directory
+    recurse: yes
+    
+- name: Set environment variable for kubernetes node name
+  win_environment:
+    state: present
+    name: KUBERNETES_NODE_NAME
+    value: "{{ kubernetes_node_hostname }}"
+    level: machine
+
+</pre>
+
+<pre>
+
+- name: Install kubelet service
+  block:
+    - name: Copy kubelet daemon file
+      win_template:
+        src: kubelet-daemon.ps1.j2
+        dest: "{{ kubernetes_installation_path }}/kubelet-daemon.ps1"
+
+    - name: Ensure that kubelet log directory exists
+      win_file:
+        path: "{{ kubelet_log_path }}"
+        state: directory
+        recurse: yes
+
+    - name: Create kubelet service
+      win_nssm:
+        name: "{{ kubelet_service_name }}"
+        application: "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe"
+        app_parameters_free_form: "-ExecutionPolicy Bypass -Noninteractive -File '{{ kubernetes_installation_path }}/kubelet-daemon.ps1'"
+        stdout_file: "{{ kubelet_log_path }}/{{ kubelet_service_name }}-stdout.log"
+        stderr_file: "{{ kubelet_log_path }}/{{ kubelet_service_name }}-stderr.log"
+        state: present
+        start_mode: auto
+        dependencies: docker
+</pre>
+
+<pre>
+
+- name: Install kube-proxy service
+  block:
+    - name: Copy kube-proxy daemon file
+      win_template:
+        src: kube-proxy-daemon.ps1.j2
+        dest: "{{ kubernetes_installation_path }}/kube-proxy-daemon.ps1"
+
+    - name: Ensure that kube-proxy log directory exists
+      win_file:
+        path: "{{ kube_proxy_log_path }}"
+        state: directory
+        recurse: yes
+     
+    - name: Create kube-proxy service
+      win_nssm:
+        name: "{{ kube_proxy_service_name }}"
+        application: "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe"
+        app_parameters_free_form: "-ExecutionPolicy Bypass -Noninteractive -File '{{ kubernetes_installation_path }}/kube-proxy-daemon.ps1'"
+        stdout_file: "{{ kube_proxy_log_path }}/{{ kube_proxy_service_name }}-stdout.log"
+        stderr_file: "{{ kube_proxy_log_path }}/{{ kube_proxy_service_name }}-stderr.log"
+        state: present
+        start_mode: auto
+        #dependencies: kubelet,docker  # latest NSSM throws a lot of errors when used with ansible and multiple dependencies
+
+</pre>
+
+
