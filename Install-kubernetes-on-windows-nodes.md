@@ -30,3 +30,35 @@ vim_version: 8.0.604
 microsoft_sdn_repo_path: "C:/SDN"
 </pre>
 
+<pre>
+- name: Ensure that Microsoft SDN directory exists
+  win_file:
+    path: "{{ microsoft_sdn_repo_path }}"
+    state: directory
+  register: microsoft_sdn_dir_state
+
+- name: Clone Microsoft SDN repository with helper scripts
+  win_shell: "git clone https://github.com/Microsoft/SDN.git ."
+  args:
+    chdir: "{{ microsoft_sdn_repo_path }}"
+  when: microsoft_sdn_dir_state.changed
+</pre>
+
+<pre>
+- name: Install windows updates
+  win_updates:
+    category_names:
+      - Application
+      - Connectors
+      - DefinitionUpdates
+      - DeveloperKits
+      - FeaturePacks
+      - Guidance
+      - ServicePacks
+      - Tools
+      - UpdateRollups
+      - CriticalUpdates
+      - SecurityUpdates
+      - Updates
+  register: update_state
+</pre>
